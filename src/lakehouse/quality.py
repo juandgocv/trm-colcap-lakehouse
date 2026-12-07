@@ -103,7 +103,17 @@ def missing_business_runs(present: list[date]) -> list[list[date]]:
 
 def _max_gap(df, rule, key):
     runs = missing_business_runs(_dates(df, rule["date_column"]))
-    bad = [r for r in runs if len(r) > rule["max_business_days"]]
+    # Documented source gaps (see conf/dq_rules.yml) are tolerated; any new gap still fails.
+    known = [
+        (date.fromisoformat(str(k["start"])), date.fromisoformat(str(k["end"])))
+        for k in rule.get("known_gaps", [])
+    ]
+    bad = [
+        r
+        for r in runs
+        if len(r) > rule["max_business_days"]
+        and not any(a <= r[0] and r[-1] <= b for a, b in known)
+    ]
     return sum(len(r) for r in bad), [
         {"gap_start": r[0].isoformat(), "business_days": len(r)} for r in bad[:SAMPLE_SIZE]
     ]

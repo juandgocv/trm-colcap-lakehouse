@@ -34,8 +34,15 @@ tables:
          severity: error}
       # BVC closes on a few days that are not public holidays (for example 24 and 31
       # December), hence the tolerance of 5 consecutive missing business days.
-      - {name: max_gap_business_days, type: max_gap, date_column: trade_date,
-         max_business_days: 5, severity: error}
+      # known_gaps: holes present in the BanRep SUAMECA source itself, verified on the export
+      # downloaded 2026-12-07. They are tolerated explicitly so that any NEW gap still stops the job.
+      - name: max_gap_business_days
+        type: max_gap
+        date_column: trade_date
+        max_business_days: 5
+        severity: error
+        known_gaps:
+          - {start: "2019-11-18", end: "2019-12-06", reason: "No COLCAP observations in the BanRep series between 2019-11-15 and 2019-12-09"}
       - {name: freshness, type: freshness, date_column: trade_date,
          max_business_days: 5, severity: warn}
 

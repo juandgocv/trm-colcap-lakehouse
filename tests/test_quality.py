@@ -147,3 +147,28 @@ def test_shipped_rules_file_is_consistent(settings):
     for t in cfg["tables"].values():
         for rule in t["rules"]:
             assert rule["severity"] in ("error", "warn")
+
+
+def test_known_source_gap_is_tolerated_but_new_gaps_fail():
+    from datetime import date
+
+    # Business days 2024-01-02..2024-01-31 with a hole from 2024-01-08 to 2024-01-19 (10 bdays).
+    import pandas as pd
+
+    from lakehouse.quality import _max_gap
+
+    days = [d.date() for d in pd.bdate_range("2024-01-02", "2024-01-31")]
+    kept = [d for d in days if not (date(2024, 1, 8) <= d <= date(2024, 1, 19))]
+    rule = {"date_column": "d", "max_business_days": 5}
+    import lakehouse.quality as q
+
+    orig = q._dates
+    q._dates = lambda df, col: kept
+    try:
+        failed, _ = _max_gap(None, rule, None)
+        assert failed > 0
+        rule["known_gaps"] = [{"start": "2024-01-08", "end": "2024-01-19"}]
+        failed, _ = _max_gap(None, rule, None)
+        assert failed == 0
+    finally:
+        q._dates = orig
