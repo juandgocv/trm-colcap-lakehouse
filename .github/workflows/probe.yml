@@ -28,9 +28,11 @@ jobs:
             a=$(grep -oE '(urlServiceEstadisticas|urlDataInformacionSerie|urlInformacionSerieXTipoDato|urlInformacionSerieXTipoDatoXFechaDesde|urlDataInformacionBasicaSerie)=[^;,]{0,160}' all.js | sort -u | tr '\n' ' ' | cut -c1-1500); echo "::notice title=urls::x $a"
             d=$(grep -oE 'sdmx[^"]{0,40}"[^"]{0,200}"' all.js | sort -u | head -10 | tr '\n' ' ' | cut -c1-1500); echo "::notice title=sdmxjs::x $d"
           fi
-      - name: SDMX dataflows
+      - name: SDMX data
         run: |
-          curl -sS -m 60 -H 'Accept: application/vnd.sdmx.structure+xml;version=2.1' "https://totoro.banrep.gov.co/sdmx/rest/dataflow/all/all/latest" -o df.xml || true
-          echo "::notice title=df-size::x $(wc -c < df.xml) $(head -c 200 df.xml | tr '\n' ' ')"
-          f=$(grep -oE 'Dataflow [^>]*id="[^"]+"[^>]*>' df.xml | head -40 | tr '\n' ' ' | cut -c1-2500); echo "::notice title=dataflows::x $f"
-          k=$(grep -oiE '.{0,300}colcap.{0,200}' df.xml | head -5 | tr '\n' ' ' | cut -c1-2000); echo "::notice title=colcap-df::x $k"
+          for df in DF_COLCAP DF_TRM; do
+            for acc in 'application/vnd.sdmx.data+csv;version=1.0.0' 'application/vnd.sdmx.data+json;version=1.0.0'; do
+              r=$(curl -sS -m 60 -H "Accept: $acc" -w ' HTTP=%{http_code} CT=%{content_type}' "https://totoro.banrep.gov.co/sdmx/rest/data/BANREP.CIE,$df,1.0/all?startPeriod=2026-11-25&dimensionAtObservation=AllDimensions" 2>&1 | head -c 1200 | tr '\n' '|'); echo "::notice title=$df::x $acc => $r"
+            done
+          done
+          r=$(curl -sS -m 60 -H 'Accept: application/vnd.sdmx.data+csv;version=1.0.0' "https://totoro.banrep.gov.co/sdmx/rest/data/BANREP.CIE,DF_COLCAP,1.0/all?startPeriod=2008-01-01" | wc -l); echo "::notice title=colcap-rows::x $r"
