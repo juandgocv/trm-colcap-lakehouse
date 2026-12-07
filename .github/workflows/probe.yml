@@ -25,17 +25,8 @@ jobs:
             cat /etc/ssl/certs/ca-certificates.crt inter.pem > bundle.pem
             r=$(curl -sS --cacert bundle.pem -o idx.html -w '%{http_code}' https://$H/estadisticas-economicas/ 2>&1 | cut -c1-200); echo "::notice title=with-intermediate::$r"
             for f in $(grep -oE "src=\"[^\"]+\.js\"" idx.html | sed "s/src=\"//;s/\"//"); do case $f in http*) u=$f;; /*) u=https://$H$f;; *) u=https://$H/estadisticas-economicas/$f;; esac; curl -sS --cacert bundle.pem "$u" >> all.js || true; done
-            a=$(grep -oE '(urlServiceEstadisticas|urlDataInformacionSerie|urlInformacionSerieXTipoDato|urlInformacionSerieXTipoDatoXFechaDesde|urlDataInformacionBasicaSerie)=[^;,]{0,160}' all.js | sort -u | tr '\n' ' ' | cut -c1-1500); echo "::notice title=urls::x $a"
-            d=$(grep -oE 'sdmx[^"]{0,40}"[^"]{0,200}"' all.js | sort -u | head -10 | tr '\n' ' ' | cut -c1-1500); echo "::notice title=sdmxjs::x $d"
+            for k in urlInformacionSerieXTipoDatoXFechaDesde urlInformacionSerieXTipoDato urlDataInformacionSerie; do
+              u=$(grep -oE "this\.$k[^;]{0,400}" all.js | grep -v '=this.urlServiceEstadisticas' | head -3 | tr '\n' '|' | cut -c1-1200); echo "::notice title=use-$k::x $u"
+            done
+            n=$(grep -oE '.{0,300}consultaInformacionSerieXTipoDatoXFechaDesde.{0,300}' all.js | grep -v 'urlInformacionSerieXTipoDatoXFechaDesde=' | head -2 | tr '\n' '|' | cut -c1-1500); echo "::notice title=ctx::x $n"
           fi
-      - name: SDMX daily
-        run: |
-          U=https://totoro.banrep.gov.co/sdmx/rest/data/BANREP.CIE
-          curl -sS -m 120 -H 'Accept: text/csv' "$U,DF_COLCAP,1.0/all?startPeriod=2026-11-01" -o c.csv
-          echo "::notice title=colcap-keys::x $(cut -d, -f3-6 c.csv | sort | uniq -c | tr '\n' '|' | cut -c1-800)"
-          curl -sS -m 120 -H 'Accept: text/csv' "$U,DF_COLCAP,1.0/COL.D..IX?startPeriod=2026-11-20" -o d.csv
-          echo "::notice title=colcap-daily::x $(head -6 d.csv | tr '\n' '|' | cut -c1-900)"
-          curl -sS -m 180 -H 'Accept: text/csv' "$U,DF_COLCAP,1.0/COL.D..IX?startPeriod=2000-01-01" -o h.csv
-          echo "::notice title=colcap-hist::x rows=$(wc -l < h.csv) first=$(sed -n 2p h.csv | cut -c1-200) last=$(tail -1 h.csv | cut -c1-200)"
-          curl -sS -m 120 -H 'Accept: text/csv' "$U,DF_TRM,1.0/all?startPeriod=2026-11-28" -o t.csv
-          echo "::notice title=trm-sdmx::x $(head -5 t.csv | tr '\n' '|' | cut -c1-900)"
