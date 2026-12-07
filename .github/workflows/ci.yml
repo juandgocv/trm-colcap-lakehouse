@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
 
+# Explicit bash makes every step run with -eo pipefail, so a failure piped into tee fails the step.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   test:
     runs-on: ubuntu-latest

@@ -27,6 +27,11 @@ env:
   DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
   SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
 
+# Explicit bash makes every step run with -eo pipefail, so a failure piped into tee fails the step.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   run:
     runs-on: ubuntu-latest
