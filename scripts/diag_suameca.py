@@ -7,7 +7,11 @@ der = urllib.request.urlopen(INTER, timeout=60).read()
 ctx = ssl.create_default_context(cafile=certifi.where())
 ctx.load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(der))
 S = H + "/estadisticas-economicas-back/rest/estadisticaEconomicaRestService"
-for name, url in [("r1", S + "/consultaInformacionSerie?idSerie=2500")]:
+V = [("b1", S + "/consultaInformacionBasicaSerie?idSerie=2500")]
+for td in (1, 2, 3):
+    V.append((f"t{td}", S + f"/consultaInformacionSerieXTipoDato?idSerie=2500&tipoDato={td}&cantDatos=5"))
+V.append(("f1", S + "/consultaInformacionSerieXTipoDatoXFechaDesde?idSerie=2500&tipoDato=1&cantDatos=5&frecuenciaDatos=D"))
+for name, url in V:
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "trm-colcap-lakehouse/0.1 (portfolio project)"})
         r = urllib.request.urlopen(req, timeout=120, context=ctx)
