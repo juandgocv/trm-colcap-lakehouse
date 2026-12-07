@@ -19,6 +19,7 @@ from pyspark.sql import functions as F
 from lakehouse.calendar import business_days, business_days_between
 from lakehouse.config import Settings
 from lakehouse.ops import DQ_RESULTS_SCHEMA, ensure_ops_tables, utcnow
+from lakehouse.spark import table_format
 
 log = logging.getLogger(__name__)
 SAMPLE_SIZE = 10
@@ -236,9 +237,9 @@ def _persist(spark, settings: Settings, run_id: str, results: list[CheckResult])
         )
         for r in results
     ]
-    spark.createDataFrame(rows, DQ_RESULTS_SCHEMA).write.mode("append").saveAsTable(
-        settings.table("ops", "dq_results")
-    )
+    spark.createDataFrame(rows, DQ_RESULTS_SCHEMA).write.format(table_format()).mode(
+        "append"
+    ).saveAsTable(settings.table("ops", "dq_results"))
 
 
 __all__ = ["CheckResult", "PipelineDataQualityError", "run_checks"]

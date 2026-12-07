@@ -20,6 +20,7 @@ from pyspark.sql.types import (
 )
 
 from lakehouse.config import LAYERS, Settings
+from lakehouse.spark import table_format
 from lakehouse.store import ensure_table
 
 log = logging.getLogger(__name__)
@@ -131,9 +132,9 @@ def run_log(spark, settings: Settings, run_id: str, task: str):
         raise
     finally:
         row = [(run_id, task, started, utcnow(), status, rec.rows_in, rec.rows_out, rec.message)]
-        spark.createDataFrame(row, PIPELINE_RUNS_SCHEMA).write.mode("append").saveAsTable(
-            settings.table("ops", "pipeline_runs")
-        )
+        spark.createDataFrame(row, PIPELINE_RUNS_SCHEMA).write.format(table_format()).mode(
+            "append"
+        ).saveAsTable(settings.table("ops", "pipeline_runs"))
         log.info(
             "task finished status=%s rows_in=%s rows_out=%s",
             status,
