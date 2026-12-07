@@ -1,0 +1,129 @@
+resources:
+  jobs:
+    trm_colcap_setup:
+      name: trm_colcap_setup
+      description: Idempotent creation of schemas, the landing volume and the ops tables.
+      tasks:
+        - task_key: setup
+          environment_key: default
+          python_wheel_task:
+            package_name: trm_colcap_lakehouse
+            entry_point: lakehouse-task
+            parameters:
+              - setup
+              - --catalog
+              - ${var.catalog}
+              - --schema-prefix
+              - ${var.schema_prefix}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "3"
+            dependencies:
+              - ../dist/*.whl
+
+    trm_colcap_medallion:
+      name: trm_colcap_medallion
+      description: >
+        Bronze (Auto Loader) -> silver -> DQ gate -> gold -> DQ gate. Normally triggered by the
+        GitHub Actions workflow right after files land in the volume.
+      max_concurrent_runs: 1
+      parameters:
+        - name: full_refresh
+          default: "false"
+      schedule:
+        quartz_cron_expression: "0 0 7 * * ?"
+        timezone_id: America/Bogota
+        pause_status: ${var.schedule_status}
+      tasks:
+        - task_key: bronze
+          environment_key: default
+          python_wheel_task:
+            package_name: trm_colcap_lakehouse
+            entry_point: lakehouse-task
+            parameters:
+              - bronze
+              - --catalog
+              - ${var.catalog}
+              - --schema-prefix
+              - ${var.schema_prefix}
+              - --dq-rules
+              - ${workspace.file_path}/conf/dq_rules.yml
+              - --run-id
+              - "{{job.run_id}}"
+              - --full-refresh
+              - "{{job.parameters.full_refresh}}"
+        - task_key: silver
+          depends_on: [{task_key: bronze}]
+          environment_key: default
+          python_wheel_task:
+            package_name: trm_colcap_lakehouse
+            entry_point: lakehouse-task
+            parameters:
+              - silver
+              - --catalog
+              - ${var.catalog}
+              - --schema-prefix
+              - ${var.schema_prefix}
+              - --dq-rules
+              - ${workspace.file_path}/conf/dq_rules.yml
+              - --run-id
+              - "{{job.run_id}}"
+              - --full-refresh
+              - "{{job.parameters.full_refresh}}"
+        - task_key: dq_silver
+          depends_on: [{task_key: silver}]
+          environment_key: default
+          python_wheel_task:
+            package_name: trm_colcap_lakehouse
+            entry_point: lakehouse-task
+            parameters:
+              - dq_silver
+              - --catalog
+              - ${var.catalog}
+              - --schema-prefix
+              - ${var.schema_prefix}
+              - --dq-rules
+              - ${workspace.file_path}/conf/dq_rules.yml
+              - --run-id
+              - "{{job.run_id}}"
+        - task_key: gold
+          depends_on: [{task_key: dq_silver}]
+          environment_key: default
+          python_wheel_task:
+            package_name: trm_colcap_lakehouse
+            entry_point: lakehouse-task
+            parameters:
+              - gold
+              - --catalog
+              - ${var.catalog}
+              - --schema-prefix
+              - ${var.schema_prefix}
+              - --dq-rules
+              - ${workspace.file_path}/conf/dq_rules.yml
+              - --run-id
+              - "{{job.run_id}}"
+              - --full-refresh
+              - "{{job.parameters.full_refresh}}"
+        - task_key: dq_gold
+          depends_on: [{task_key: gold}]
+          environment_key: default
+          python_wheel_task:
+            package_name: trm_colcap_lakehouse
+            entry_point: lakehouse-task
+            parameters:
+              - dq_gold
+              - --catalog
+              - ${var.catalog}
+              - --schema-prefix
+              - ${var.schema_prefix}
+              - --dq-rules
+              - ${workspace.file_path}/conf/dq_rules.yml
+              - --run-id
+              - "{{job.run_id}}"
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "3"
+            dependencies:
+              - ../dist/*.whl

@@ -1,0 +1,89 @@
+name: pipeline
+
+on:
+  schedule:
+    # 13:23 UTC = 08:23 America/Bogota, after the TRM for the day is published.
+    - cron: "23 13 * * *"
+  workflow_dispatch:
+    inputs:
+      full_refresh:
+        description: Reload full history and recompute silver and gold
+        type: boolean
+        default: false
+      target:
+        description: Bundle target
+        type: choice
+        options: [prod, dev]
+        default: prod
+
+concurrency:
+  group: pipeline-${{ inputs.target || 'prod' }}
+  cancel-in-progress: false
+
+env:
+  TARGET: ${{ inputs.target || 'prod' }}
+  FULL_REFRESH: ${{ inputs.full_refresh || false }}
+  DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+  DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+  SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+  COLCAP_API_URL: ${{ vars.COLCAP_API_URL }}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check secrets
+        run: |
+          if [ -z "$DATABRICKS_HOST" ] || [ -z "$DATABRICKS_TOKEN" ]; then
+            echo "::error title=missing secrets::Set the repository secrets DATABRICKS_HOST and DATABRICKS_TOKEN (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: |
+          pip install -r requirements.txt build
+          pip install -e . --no-deps
+
+      - uses: databricks/setup-cli@main
+
+      - name: Select schema prefix
+        run: |
+          if [ "$TARGET" = "prod" ]; then P=trm_colcap; else P=dev_trm_colcap; fi
+          echo "LAKEHOUSE_SCHEMA_PREFIX=$P" >> "$GITHUB_ENV"
+          echo "LAKEHOUSE_CATALOG=workspace" >> "$GITHUB_ENV"
+          mkdir -p logs
+
+      - name: Validate and deploy bundle
+        run: |
+          databricks bundle validate -t "$TARGET" 2>&1 | tee logs/validate.log
+          databricks bundle deploy -t "$TARGET" 2>&1 | tee logs/deploy.log
+
+      - name: Setup (idempotent)
+        run: databricks bundle run -t "$TARGET" trm_colcap_setup 2>&1 | tee logs/setup.log
+
+      - name: Land TRM and COLCAP in the Unity Catalog volume
+        run: |
+          ARGS=""
+          if [ "$FULL_REFRESH" = "true" ]; then ARGS="--full-refresh"; fi
+          python -m lakehouse.ingest --target volume $ARGS 2>&1 | tee logs/ingest.log
+
+      - name: Run medallion job
+        run: |
+          databricks bundle run -t "$TARGET" trm_colcap_medallion \
+            --params full_refresh="$FULL_REFRESH" 2>&1 | tee logs/medallion.log
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-logs-${{ github.run_id }}
+          path: logs/
+          retention-days: 14

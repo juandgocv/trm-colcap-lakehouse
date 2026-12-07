@@ -93,3 +93,42 @@ def test_unparseable_manual_file_does_not_crash(tmp_path, bad):
     settings = Settings.from_env(catalog="", landing_root=str(tmp_path))
     store.write_bytes("colcap/manual/bad.csv", bad)
     assert ingest_colcap_manual(store, settings, {}, datetime.now(timezone.utc)) == 0
+
+
+def test_volume_store_uses_files_api():
+    import io
+
+    from lakehouse.storage import VolumeStore
+
+    class Entry:
+        def __init__(self, path, is_directory=False):
+            self.path, self.is_directory = path, is_directory
+
+    class FakeFiles:
+        def __init__(self):
+            self.blobs = {}
+
+        def upload(self, path, contents, overwrite=None):
+            self.blobs[path] = contents.read()
+
+        def download(self, path):
+            class R:
+                contents = io.BytesIO(self.blobs[path])
+
+            return R()
+
+        def get_metadata(self, path):
+            if path not in self.blobs:
+                raise FileNotFoundError(path)
+
+        def list_directory_contents(self, path):
+            return [Entry(p) for p in self.blobs if p.startswith(path + "/")]
+
+    class Client:
+        files = FakeFiles()
+
+    store = VolumeStore("/Volumes/workspace/trm_colcap_ops/landing", client=Client())
+    store.write_bytes("colcap/manual/a.csv", b"x")
+    assert store.exists("colcap/manual/a.csv") and not store.exists("nope")
+    assert store.read_bytes("colcap/manual/a.csv") == b"x"
+    assert store.list_files("colcap/manual") == ["colcap/manual/a.csv"]

@@ -1,0 +1,43 @@
+# Databricks Asset Bundle for the TRM / COLCAP lakehouse.
+# Validate:  databricks bundle validate -t dev
+# Deploy:    databricks bundle deploy -t prod
+bundle:
+  name: trm-colcap-lakehouse
+
+variables:
+  catalog:
+    description: Unity Catalog catalog (Databricks Free Edition ships with "workspace").
+    default: workspace
+  schema_prefix:
+    description: Prefix for the bronze/silver/gold/ops schemas.
+    default: trm_colcap
+  schedule_status:
+    description: PAUSED or UNPAUSED. The primary trigger is the GitHub Actions workflow.
+    default: PAUSED
+
+artifacts:
+  lakehouse_wheel:
+    type: whl
+    build: python -m build --wheel
+    path: .
+
+include:
+  - resources/*.yml
+
+sync:
+  include:
+    - conf/**
+
+targets:
+  dev:
+    default: true
+    mode: development
+    variables:
+      schema_prefix: dev_trm_colcap
+
+  prod:
+    variables:
+      schema_prefix: trm_colcap
+      schedule_status: UNPAUSED
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/prod
