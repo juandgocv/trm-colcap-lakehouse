@@ -57,7 +57,7 @@ def test_offline_fixtures_land_files_with_provenance(tmp_path):
     store = LocalStore(tmp_path)
     settings = Settings.from_env(catalog="", landing_root=str(tmp_path))
     counts = run_ingest(store, settings, offline_fixtures=True)
-    assert counts["trm"] > 400 and counts["colcap"] > 400
+    assert counts["trm"] > 400 and counts["colcap"] > 400 and counts["colcap_monthly"] == 24
     files = list((tmp_path / "trm").glob("ingest_date=*/*.jsonl"))
     assert len(files) == 1
     first = json.loads(files[0].read_text().splitlines()[0])

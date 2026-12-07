@@ -59,7 +59,7 @@ def run_local(local_dir: str, offline_fixtures: bool, full_refresh: bool = False
     from lakehouse.storage import LocalStore
 
     settings = Settings.from_env(catalog="", landing_root=local_dir)
-    run_ingest(LocalStore(local_dir), settings, full_refresh, "auto", offline_fixtures)
+    run_ingest(LocalStore(local_dir), settings, full_refresh, "file", offline_fixtures)
     spark = get_spark()
     run_id = new_run_id()
     for task in TASKS:

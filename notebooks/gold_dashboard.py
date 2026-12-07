@@ -15,7 +15,7 @@ OPS = f"{CATALOG}.{PREFIX}_ops"
 
 # COMMAND ----------
 
-import matplotlib.pyplot as plt
+import matplotlib.pyplot as plt  # noqa: E402
 
 features = (
     spark.table(f"{GOLD}.market_features")  # noqa: F821
@@ -34,7 +34,7 @@ print(f"{len(features)} trading days, {features.index.min()} to {features.index.
 
 fig, ax = plt.subplots(2, 1, figsize=(11, 6), sharex=True)
 features["colcap_close"].plot(ax=ax[0], color="black", title="COLCAP (points)")
-features["trm"].plot(ax=ax[1], color="dimgray", title="TRM (COP per USD, forward-filled where flagged)")
+features["trm"].plot(ax=ax[1], color="dimgray", title="TRM (COP per USD, filled where flagged)")
 plt.tight_layout()
 display(fig)  # noqa: F821
 

@@ -51,3 +51,15 @@ def colcap_csv_text(records: list[tuple[date, float]], decimal_comma: bool = Tru
         s = f"{v:.2f}"
         lines.append(f"{d.strftime('%d/%m/%Y')};{s.replace('.', ',') if decimal_comma else s}")
     return "\n".join(lines) + "\n"
+
+
+def colcap_monthly_csv(daily: list[tuple[date, float]], noise: float = 0.0) -> str:
+    """SDMX-style monthly CSV built from daily fixtures (month-end closes, synthetic)."""
+    last: dict[str, float] = {}
+    for d, v in daily:
+        last[d.strftime("%Y-%m")] = v
+    lines = ["DATAFLOW,FREQ,UNIT_MEASURE,TIME_PERIOD,OBS_VALUE"]
+    for period, v in sorted(last.items()):
+        lines.append(f"BANREP.CIE:DF_COLCAP(1.0),M,IX,{period},{v * (1 + noise):.2f}")
+        lines.append(f"BANREP.CIE:DF_COLCAP(1.0),M,MPC,{period},0.5")
+    return "\n".join(lines) + "\n"

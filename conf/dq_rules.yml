@@ -1,6 +1,7 @@
 # Data quality rules evaluated by lakehouse.quality.
 # severity: error stops the job (PipelineDataQualityError); warn is recorded only.
-# Rule types: not_null, range, unique, max_gap, freshness, return_bound, min_rows.
+# Rule types: not_null, range, unique, max_gap, freshness, return_bound, min_rows,
+# reconcile_monthly (daily-derived month-end close vs BanRep SDMX monthly COLCAP).
 # Table names are "<layer>.<table>" and resolved through the catalog/schema prefix settings.
 
 groups:
@@ -68,3 +69,9 @@ tables:
       - {name: unique_month, type: unique, columns: [month_start], severity: error}
       - {name: not_null_keys, type: not_null, columns: [month_start, colcap_month_close],
          severity: error}
+      # Independent check against the automated BanRep SDMX monthly COLCAP series. The SDMX level
+      # may be a month-end value or a monthly average, so the tolerance is configurable.
+      - {name: reconcile_sdmx_monthly, type: reconcile_monthly,
+         reference_table: bronze.colcap_monthly_sdmx, month_column: month_start,
+         value_column: colcap_month_close, complete_column: is_complete_month,
+         tolerance_pct: 3.0, severity: warn}

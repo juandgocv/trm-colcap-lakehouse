@@ -1,10 +1,12 @@
 """Probe the upstream data sources and report what is reachable.
 
-Tries the TRM Socrata endpoint and several candidate COLCAP (BanRep SUAMECA) URLs, prints
-status, content type and the first 300 characters of each response, and emits GitHub
-``::notice`` annotations so the result is visible in the Actions run summary.
+Checks the verified endpoints: the TRM Socrata dataset and the two BanRep SDMX calls (daily TRM
+and monthly COLCAP). Prints status, content type and the first 300 characters of each response,
+and emits GitHub ``::notice`` annotations. There is no daily COLCAP API to probe: that series is
+loaded from a manual export (see README).
 
-Only the standard library plus (optionally) certifi is required.
+Only the standard library plus (optionally) certifi is required. TLS verification is never
+disabled.
 """
 
 from __future__ import annotations
@@ -21,22 +23,25 @@ try:
 except ImportError:  # pragma: no cover
     CTX = ssl.create_default_context()
 
-TRM_URL = "https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=3&$order=vigenciadesde%20DESC"
-
-# UNVERIFIED candidates: the SUAMECA programmatic endpoint is not publicly documented.
-COLCAP_CANDIDATES = [
-    "https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/2500/indice_mercado_accionario_colcap",
-    "https://suameca.banrep.gov.co/estadisticas-economicas/rest/consultaDatosService/consultaMercadoSerie?idSerie=2500",
-    "https://suameca.banrep.gov.co/estadisticas-economicas/rest/consultaDatosService/consultaMercadoSerie?idSerie=2500&fechaInicio=2024-01-01&fechaFin=2024-01-31",
-    "https://totoro.banrep.gov.co/estadisticas-economicas/rest/consultaDatosService/consultaMercadoSerie?idSerie=2500",
+SDMX = "https://totoro.banrep.gov.co/sdmx/rest/data"
+CHECKS = [
+    (
+        "TRM-socrata",
+        "https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=3&$order=vigenciadesde%20DESC",
+        "application/json",
+    ),
+    ("TRM-sdmx", f"{SDMX}/BANREP.CIE,DF_TRM,1.0/all?startPeriod=2026-11-25", "text/csv"),
+    ("COLCAP-monthly-sdmx", f"{SDMX}/BANREP.CIE,DF_COLCAP,1.0/all", "text/csv"),
 ]
 
 
-def probe(label: str, url: str) -> bool:
-    req = urllib.request.Request(url, headers={"User-Agent": "trm-colcap-lakehouse-probe/0.1"})
+def probe(label: str, url: str, accept: str) -> bool:
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "trm-colcap-lakehouse-probe/0.1", "Accept": accept}
+    )
     try:
-        with urllib.request.urlopen(req, timeout=30, context=CTX) as resp:
-            body = resp.read(2000).decode("utf-8", errors="replace")
+        with urllib.request.urlopen(req, timeout=60, context=CTX) as resp:
+            body = resp.read(4000).decode("utf-8", errors="replace")
             status, ctype = resp.status, resp.headers.get("Content-Type", "?")
     except urllib.error.HTTPError as exc:
         status, ctype, body = exc.code, exc.headers.get("Content-Type", "?"), ""
@@ -51,10 +56,8 @@ def probe(label: str, url: str) -> bool:
 
 
 def main() -> int:
-    ok_trm = probe("TRM", TRM_URL)
-    for i, url in enumerate(COLCAP_CANDIDATES, 1):
-        probe(f"COLCAP-{i}", url)
-    return 0 if ok_trm else 1
+    results = [probe(*c) for c in CHECKS]
+    return 0 if results[0] or results[1] else 1
 
 
 if __name__ == "__main__":

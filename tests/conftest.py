@@ -12,7 +12,7 @@ from lakehouse import fixtures
 from lakehouse.bronze import run_bronze
 from lakehouse.config import Settings
 from lakehouse.gold import run_gold
-from lakehouse.ingest import enrich, ingest_colcap, ingest_trm
+from lakehouse.ingest import enrich, ingest_trm, land_colcap_pairs
 from lakehouse.ops import create_schemas, ensure_ops_tables
 from lakehouse.silver import run_silver
 from lakehouse.spark import get_spark, table_format
@@ -56,7 +56,7 @@ def land(store, settings, trm_rows=None, colcap_pairs=None, now=None):
     if trm_rows is not None:
         ingest_trm(store, settings, state, False, now, rows=trm_rows)
     if colcap_pairs is not None:
-        ingest_colcap(store, settings, state, "api", False, now, api_pairs=colcap_pairs)
+        land_colcap_pairs(store, state, colcap_pairs, "fixture", now)
     write_state(store, settings.watermark_key, state)
 
 

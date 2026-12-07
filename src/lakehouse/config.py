@@ -16,11 +16,13 @@ TRM_SOURCE = "datos.gov.co/32sa-8pi3"
 TRM_URL = "https://www.datos.gov.co/resource/32sa-8pi3.json"
 TRM_LICENSE = "CC BY-SA 4.0; attribution: Superintendencia Financiera de Colombia"
 
-COLCAP_SOURCE = "banrep.gov.co/suameca/2500"
+COLCAP_SOURCE = "banrep.gov.co/suameca/2500/manual-export"
 COLCAP_LICENSE = (
     "Banco de la Republica (SUAMECA series 2500), data originating from BVC; "
     "source credit required, commercial use needs authorization"
 )
+
+SDMX_LICENSE = "Banco de la Republica SDMX service; source credit required"
 
 DEFAULT_DQ_RULES = Path(__file__).resolve().parents[2] / "conf" / "dq_rules.yml"
 

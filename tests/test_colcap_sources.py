@@ -79,15 +79,3 @@ def test_missing_columns_raise():
 def test_unsupported_extension():
     with pytest.raises(c.ColcapParseError):
         c.parse_manual_file("x.pdf", b"")
-
-
-def test_api_payload_list_of_pairs_and_objects():
-    pairs = c.parse_api_payload([["2024-01-02", 1500.5], ["2024-01-03", "1512,8"], ["bad", 1]])
-    assert pairs == [(date(2024, 1, 2), 1500.5), (date(2024, 1, 3), 1512.8)]
-    objs = c.parse_api_payload({"data": [{"fecha": "02/01/2024", "valor": "1.500,5"}]})
-    assert objs == [(date(2024, 1, 2), 1500.5)]
-
-
-def test_api_payload_unknown_shape():
-    with pytest.raises(c.ColcapParseError):
-        c.parse_api_payload({"foo": 1})

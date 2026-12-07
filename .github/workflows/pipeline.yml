@@ -26,7 +26,6 @@ env:
   DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
   DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
   SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
-  COLCAP_API_URL: ${{ vars.COLCAP_API_URL }}
 
 jobs:
   run:

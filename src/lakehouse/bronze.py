@@ -34,11 +34,16 @@ SOURCES = {
         "table": "colcap_raw",
         "business": ["trade_date", "value", "origin"],
     },
+    "colcap_monthly": {
+        "table": "colcap_monthly_sdmx",
+        "business": ["period", "value", "unit_measure"],
+    },
 }
 # Fields that identify a record. ``origin`` is provenance, not content, so it is excluded.
 HASH_FIELDS = {
     "trm": ["valor", "unidad", "vigenciadesde", "vigenciahasta"],
     "colcap": ["trade_date", "value"],
+    "colcap_monthly": ["period", "value", "unit_measure"],
 }
 
 

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 import yaml
-from pyspark.sql import DataFrame
+from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 
 from lakehouse.calendar import business_days, business_days_between
@@ -117,6 +117,46 @@ def _freshness(df, rule, key, today: date):
     return (lag if lag > rule["max_business_days"] else 0), sample
 
 
+def _reconcile_monthly(df, rule, key, ctx):
+    """Compare monthly closes derived from the daily series with the BanRep SDMX monthly index.
+
+    Only complete months present in both are compared. Missing reference data is not a failure.
+    The SDMX monthly level may be a month-end value or a monthly average (not documented), which
+    is why the tolerance is configurable and the default severity is ``warn``.
+    """
+    spark, settings = ctx
+    ref_name = settings.resolve(rule["reference_table"])
+    if not spark.catalog.tableExists(ref_name):
+        return 0, [{"skipped": "reference table not found"}]
+    w = Window.partitionBy("period").orderBy(
+        F.col("_extracted_at_utc").desc_nulls_last(), F.col("_ingested_at").desc_nulls_last()
+    )
+    ref = (
+        spark.table(ref_name)
+        .withColumn("_rn", F.row_number().over(w))
+        .filter("_rn = 1")
+        .select(
+            F.concat(F.col("period"), F.lit("-01")).try_cast("date").alias("_month"),
+            F.col("value").try_cast("double").alias("_ref"),
+        )
+    )
+    mine = df.filter(F.col(rule["complete_column"])) if rule.get("complete_column") else df
+    joined = mine.select(
+        F.col(rule["month_column"]).alias("_month"), F.col(rule["value_column"]).alias("_mine")
+    ).join(ref, "_month", "inner")
+    total = joined.count()
+    if total == 0:
+        return 0, [{"skipped": "no overlapping months"}]
+    bad = joined.withColumn("_pct", F.abs(F.col("_mine") - F.col("_ref")) / F.col("_ref") * 100)
+    bad = bad.filter(F.col("_pct") > F.lit(rule["tolerance_pct"])).orderBy("_month")
+    sample = [
+        {"month": r["_month"].isoformat(), "daily_based": r["_mine"], "sdmx": r["_ref"],
+         "diff_pct": round(r["_pct"], 3)}
+        for r in bad.limit(SAMPLE_SIZE).collect()
+    ]  # fmt: skip
+    return bad.count(), sample
+
+
 RULES = {
     "not_null": _not_null,
     "range": _range,
@@ -127,11 +167,15 @@ RULES = {
 }
 
 
-def evaluate(df: DataFrame, table: str, cfg: dict, rule: dict, today: date) -> CheckResult:
+def evaluate(
+    df: DataFrame, table: str, cfg: dict, rule: dict, today: date, ctx=None
+) -> CheckResult:
     key = cfg.get("key", [])
     rtype = rule["type"]
     if rtype == "freshness":
         failed, sample = _freshness(df, rule, key, today)
+    elif rtype == "reconcile_monthly":
+        failed, sample = _reconcile_monthly(df, rule, key, ctx)
     elif rtype in RULES:
         failed, sample = RULES[rtype](df, rule, key)
     else:
@@ -159,7 +203,7 @@ def run_checks(
         cfg = rules["tables"][t]
         df = spark.table(settings.resolve(t))
         for rule in cfg["rules"]:
-            res = evaluate(df, t, cfg, rule, today)
+            res = evaluate(df, t, cfg, rule, today, (spark, settings))
             results.append(res)
             level = (
                 logging.INFO

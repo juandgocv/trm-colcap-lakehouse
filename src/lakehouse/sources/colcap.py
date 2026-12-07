@@ -1,12 +1,13 @@
-"""COLCAP ingestion from Banco de la Republica (SUAMECA series 2500).
+"""Daily COLCAP ingestion from a manual export of Banco de la Republica (SUAMECA series 2500).
 
-Two modes:
+There is no documented free API for the daily series. The SUAMECA site backend is undocumented
+and returned empty data in probes, so there is intentionally NO api mode. The user exports the
+series from the SUAMECA page as Excel or CSV and drops the file into ``landing/colcap/manual/``
+(or runs ``python -m lakehouse.ingest colcap-file <path>``). The parsers handle Spanish locale
+dates (dd/mm/yyyy, "5 ene 2024") and decimal commas.
 
-* ``api``: calls ``COLCAP_API_URL``. The default URL is a best guess and is UNVERIFIED: the
-  SUAMECA programmatic endpoint is not publicly documented and the host has had TLS chain
-  problems. Override it once a working URL is confirmed (run ``scripts/probe_sources.py``).
-* ``file``: parses the manual Excel/CSV export that BanRep offers on the series page, dropped
-  into ``landing/colcap/manual/``. This path always works.
+The suameca.banrep.gov.co host serves an incomplete TLS certificate chain. Verification is never
+disabled; download the export in a browser instead.
 
 Parsers return ``(trade_date, value)`` tuples with real Python types; the caller serialises
 them to ISO strings for the landing zone.
@@ -17,20 +18,15 @@ from __future__ import annotations
 import csv
 import io
 import logging
-import os
 import re
-from datetime import date, datetime, timedelta, timezone
-
-import certifi
-import requests
+from datetime import date, datetime, timezone
 
 log = logging.getLogger(__name__)
 
 SERIES_ID = 2500
-# UNVERIFIED best-guess URL template. Placeholders: {series_id}, {start}, {end} (ISO dates).
-DEFAULT_API_URL = (
-    "https://suameca.banrep.gov.co/estadisticas-economicas/rest/consultaDatosService/"
-    "consultaMercadoSerie?idSerie={series_id}&fechaInicio={start}&fechaFin={end}"
+EXPORT_PAGE = (
+    "https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/2500/"
+    "indice_mercado_accionario_colcap"
 )
 
 SPANISH_MONTHS = {
@@ -96,57 +92,6 @@ def parse_date(raw) -> date:
         if key in SPANISH_MONTHS:
             return date(int(m[3]), SPANISH_MONTHS[key], int(m[1]))
     raise ColcapParseError(f"bad date {raw!r}")
-
-
-# ---- API mode ------------------------------------------------------------------------------
-def parse_api_payload(payload) -> list[tuple[date, float]]:
-    """Accept ``[[date, value], ...]``, ``[{fecha, valor}, ...]`` or an object wrapping either."""
-    if isinstance(payload, dict):
-        for key in ("data", "datos", "results", "items", "series", "values"):
-            if key in payload:
-                return parse_api_payload(payload[key])
-        raise ColcapParseError(f"unrecognised payload keys: {sorted(payload)[:5]}")
-    if not isinstance(payload, list):
-        raise ColcapParseError("payload is neither list nor object")
-    out: dict[date, float] = {}
-    for item in payload:
-        if isinstance(item, (list, tuple)) and len(item) >= 2:
-            raw_d, raw_v = item[0], item[1]
-        elif isinstance(item, dict):
-            lowered = {str(k).lower(): v for k, v in item.items()}
-            raw_d = next((lowered[k] for k in DATE_HEADERS if k in lowered), None)
-            raw_v = next((lowered[k] for k in VALUE_HEADERS if k in lowered), None)
-        else:
-            continue
-        if raw_d is None or raw_v in (None, ""):
-            continue
-        try:
-            out[parse_date(raw_d)] = parse_number(raw_v)
-        except ColcapParseError as exc:
-            log.warning("COLCAP api: skipping record %r (%s)", item, exc)
-    return sorted(out.items())
-
-
-def fetch_colcap_api(
-    since: date | None,
-    until: date | None = None,
-    url_template: str | None = None,
-    session: requests.Session | None = None,
-) -> list[tuple[date, float]]:
-    template = url_template or os.environ.get("COLCAP_API_URL") or DEFAULT_API_URL
-    start = (since or date(2008, 1, 15)).isoformat()
-    end = (until or date.today()).isoformat()
-    url = template.format(series_id=SERIES_ID, start=start, end=end)
-    sess = session or requests.Session()
-    resp = sess.get(url, timeout=60, verify=certifi.where(), headers={"Accept": "application/json"})
-    resp.raise_for_status()
-    if "json" not in resp.headers.get("Content-Type", "").lower():
-        raise ColcapParseError(f"expected JSON from {url}, got {resp.headers.get('Content-Type')}")
-    return parse_api_payload(resp.json())
-
-
-def api_window_start(watermark: date | None, lookback_days: int) -> date | None:
-    return None if watermark is None else watermark - timedelta(days=lookback_days)
 
 
 # ---- file mode -----------------------------------------------------------------------------
