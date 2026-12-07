@@ -5,37 +5,16 @@ on:
   push:
     paths:
       - scripts/probe_sources.py
+      - scripts/diag_suameca.py
       - .github/workflows/probe.yml
 
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect SUAMECA certificate chain (verification stays on)
-        run: |
-          H=suameca.banrep.gov.co
-          e=$(curl -sS -o /dev/null -w '%{http_code}' https://$H/ 2>&1 | tr '\n' ' ' | cut -c1-300); echo "::notice title=curl-default::$e"
-          echo | openssl s_client -connect $H:443 -servername $H -showcerts 2>/dev/null > chain.txt || true
-          c=$(grep -E 'Verify return|s:|i:' chain.txt | tr '\n' ' ' | cut -c1-600); echo "::notice title=chain::$c"
-          awk '/BEGIN CERT/,/END CERT/' chain.txt | awk 'BEGIN{n=0} /BEGIN CERT/{n++} n==1' > leaf.pem
-          aia=$(openssl x509 -in leaf.pem -noout -ext authorityInfoAccess 2>/dev/null | tr '\n' ' '); echo "::notice title=aia::$aia"
-          url=$(echo "$aia" | grep -oE 'CA Issuers - URI:[^ ]+' | head -1 | sed 's/CA Issuers - URI://')
-          if [ -n "$url" ]; then
-            curl -sS "$url" -o inter.bin && (openssl x509 -inform DER -in inter.bin -out inter.pem 2>/dev/null || cp inter.bin inter.pem)
-            cat /etc/ssl/certs/ca-certificates.crt inter.pem > bundle.pem
-            r=$(curl -sS --cacert bundle.pem -o idx.html -w '%{http_code}' https://$H/estadisticas-economicas/ 2>&1 | cut -c1-200); echo "::notice title=with-intermediate::$r"
-            for f in $(grep -oE "src=\"[^\"]+\.js\"" idx.html | sed "s/src=\"//;s/\"//"); do case $f in http*) u=$f;; /*) u=https://$H$f;; *) u=https://$H/estadisticas-economicas/$f;; esac; curl -sS --cacert bundle.pem "$u" >> all.js || true; done
-            S=https://$H/estadisticas-economicas-back/rest/estadisticaEconomicaRestService
-            curl -sS -m 120 --cacert bundle.pem -w '\nHTTP=%{http_code} CT=%{content_type}' "$S/consultaInformacionSerie?idSerie=2500" -o r1.txt
-            echo "::notice title=r1::x size=$(wc -c < r1.txt) $(head -c 1200 r1.txt | tr '\n' ' ')"
-            python3 -c "import json;d=json.load(open('r1.txt'));print(type(d).__name__, (list(d[0].keys()) if isinstance(d,list) else list(d.keys()))[:30])" > k.txt 2>&1 || true
-            echo "::notice title=r1keys::x $(cat k.txt | cut -c1-1000)"
-            python3 - <<'PY' > t.txt 2>&1 || true
-import json,re
-d=json.load(open('r1.txt'))
-s=json.dumps(d)
-m=re.findall(r'\[\s*\d{12,13}\s*,\s*[\d.]+\s*\]', s)
-print('pairs', len(m), m[:2], m[-2:])
-PY
-            echo "::notice title=r1pairs::x $(cat t.txt | cut -c1-800)"
-          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install certifi
+      - run: python scripts/diag_suameca.py
