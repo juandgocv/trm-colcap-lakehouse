@@ -25,8 +25,12 @@ jobs:
             cat /etc/ssl/certs/ca-certificates.crt inter.pem > bundle.pem
             r=$(curl -sS --cacert bundle.pem -o idx.html -w '%{http_code}' https://$H/estadisticas-economicas/ 2>&1 | cut -c1-200); echo "::notice title=with-intermediate::$r"
             for f in $(grep -oE "src=\"[^\"]+\.js\"" idx.html | sed "s/src=\"//;s/\"//"); do case $f in http*) u=$f;; /*) u=https://$H$f;; *) u=https://$H/estadisticas-economicas/$f;; esac; curl -sS --cacert bundle.pem "$u" >> all.js || true; done
-            t=$(grep -oiE '<script[^>]*>|<base[^>]*>' idx.html | tr '\n' ' ' | cut -c1-800); echo "::notice title=scripts::x $t"
-            echo "::notice title=jssize::x $(wc -c < all.js 2>/dev/null)"
-            p=$(grep -oE '"[^"]{0,80}(rest/|/api/|Service|consulta|idSerie|informacionSerie)[^"]{0,120}"' all.js | sort -u | head -60 | tr '\n' ' ' | cut -c1-4000); echo "::notice title=paths::x $p"
-            b=$(grep -oE 'https?://[a-zA-Z0-9.-]+(banrep)[a-zA-Z0-9./_-]*' all.js | sort -u | head -20 | tr '\n' ' '); echo "::notice title=hosts::x $b"
+            a=$(grep -oE '(urlServiceEstadisticas|urlDataInformacionSerie|urlInformacionSerieXTipoDato|urlInformacionSerieXTipoDatoXFechaDesde|urlDataInformacionBasicaSerie)=[^;,]{0,160}' all.js | sort -u | tr '\n' ' ' | cut -c1-1500); echo "::notice title=urls::x $a"
+            d=$(grep -oE 'sdmx[^"]{0,40}"[^"]{0,200}"' all.js | sort -u | head -10 | tr '\n' ' ' | cut -c1-1500); echo "::notice title=sdmxjs::x $d"
           fi
+      - name: SDMX dataflows
+        run: |
+          curl -sS -m 60 -H 'Accept: application/vnd.sdmx.structure+xml;version=2.1' "https://totoro.banrep.gov.co/sdmx/rest/dataflow/all/all/latest" -o df.xml || true
+          echo "::notice title=df-size::x $(wc -c < df.xml) $(head -c 200 df.xml | tr '\n' ' ')"
+          f=$(grep -oE 'Dataflow [^>]*id="[^"]+"[^>]*>' df.xml | head -40 | tr '\n' ' ' | cut -c1-2500); echo "::notice title=dataflows::x $f"
+          k=$(grep -oiE '.{0,300}colcap.{0,200}' df.xml | head -5 | tr '\n' ' ' | cut -c1-2000); echo "::notice title=colcap-df::x $k"
