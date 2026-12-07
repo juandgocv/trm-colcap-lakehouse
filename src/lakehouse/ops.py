@@ -77,9 +77,10 @@ def configure_logging(level: str | None = None) -> None:
 
 
 def new_run_id() -> str:
-    return os.environ.get("LAKEHOUSE_RUN_ID") or datetime.now(timezone.utc).strftime(
-        "%Y%m%dT%H%M%SZ"
-    ) + "-" + uuid.uuid4().hex[:6]
+    return (
+        os.environ.get("LAKEHOUSE_RUN_ID")
+        or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
+    )
 
 
 def utcnow() -> datetime:

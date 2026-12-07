@@ -1,0 +1,70 @@
+# Data quality rules evaluated by lakehouse.quality.
+# severity: error stops the job (PipelineDataQualityError); warn is recorded only.
+# Rule types: not_null, range, unique, max_gap, freshness, return_bound, min_rows.
+# Table names are "<layer>.<table>" and resolved through the catalog/schema prefix settings.
+
+groups:
+  silver:
+    - silver.trm_daily
+    - silver.colcap_daily
+    - silver.market_daily
+  gold:
+    - gold.market_features
+    - gold.market_monthly
+
+tables:
+  silver.trm_daily:
+    key: [rate_date]
+    rules:
+      - {name: not_null_keys, type: not_null, columns: [rate_date, trm], severity: error}
+      - {name: unique_rate_date, type: unique, columns: [rate_date], severity: error}
+      - {name: trm_range_cop, type: range, column: trm, min: 500, max: 10000, severity: error}
+      - {name: max_gap_business_days, type: max_gap, date_column: rate_date,
+         max_business_days: 5, severity: error}
+      - {name: freshness, type: freshness, date_column: rate_date,
+         max_business_days: 5, severity: warn}
+
+  silver.colcap_daily:
+    key: [trade_date]
+    rules:
+      - {name: not_null_keys, type: not_null, columns: [trade_date, close], severity: error}
+      - {name: unique_trade_date, type: unique, columns: [trade_date], severity: error}
+      - {name: colcap_range_points, type: range, column: close, min: 300, max: 5000,
+         severity: error}
+      # BVC closes on a few days that are not public holidays (for example 24 and 31
+      # December), hence the tolerance of 5 consecutive missing business days.
+      - {name: max_gap_business_days, type: max_gap, date_column: trade_date,
+         max_business_days: 5, severity: error}
+      - {name: freshness, type: freshness, date_column: trade_date,
+         max_business_days: 5, severity: warn}
+
+  silver.market_daily:
+    key: [trade_date]
+    rules:
+      - {name: not_null_keys, type: not_null, columns: [trade_date], severity: error}
+      - {name: unique_trade_date, type: unique, columns: [trade_date], severity: error}
+      - {name: trm_range_cop, type: range, column: trm, min: 500, max: 10000, severity: error}
+      - {name: colcap_range_points, type: range, column: colcap_close, min: 300, max: 5000,
+         severity: error}
+
+  gold.market_features:
+    key: [trade_date]
+    rules:
+      - {name: not_null_keys, type: not_null, columns: [trade_date, colcap_close, trm],
+         severity: error}
+      - {name: unique_trade_date, type: unique, columns: [trade_date], severity: error}
+      - {name: colcap_log_ret_bound, type: return_bound, column: colcap_log_ret,
+         max_abs: 0.25, severity: warn}
+      - {name: trm_log_ret_bound, type: return_bound, column: trm_log_ret, max_abs: 0.25,
+         severity: warn}
+      - {name: vol_non_negative, type: range, column: colcap_vol_21, min: 0, max: 10,
+         severity: error}
+      - {name: corr_in_bounds, type: range, column: ret_corr_63, min: -1.0000001,
+         max: 1.0000001, severity: error}
+
+  gold.market_monthly:
+    key: [month_start]
+    rules:
+      - {name: unique_month, type: unique, columns: [month_start], severity: error}
+      - {name: not_null_keys, type: not_null, columns: [month_start, colcap_month_close],
+         severity: error}

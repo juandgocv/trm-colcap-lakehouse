@@ -8,12 +8,12 @@ instead of an exact match. See the README, section "Limitations".
 from __future__ import annotations
 
 from datetime import date, timedelta
-from functools import lru_cache
+from functools import cache
 
 import holidays
 
 
-@lru_cache(maxsize=None)
+@cache
 def _holidays_for(year: int) -> frozenset[date]:
     return frozenset(holidays.Colombia(years=year).keys())
 

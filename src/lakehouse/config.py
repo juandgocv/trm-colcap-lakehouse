@@ -58,7 +58,9 @@ class Settings:
         prefix = overrides.pop("schema_prefix", None) or os.environ.get(
             "LAKEHOUSE_SCHEMA_PREFIX", "trm_colcap"
         )
-        landing = overrides.pop("landing_root", None) or os.environ.get("LAKEHOUSE_LANDING_ROOT", "")
+        landing = overrides.pop("landing_root", None) or os.environ.get(
+            "LAKEHOUSE_LANDING_ROOT", ""
+        )
         if not landing and catalog:
             landing = f"/Volumes/{catalog}/{prefix}_ops/landing"
         return cls(

@@ -46,9 +46,7 @@ def merge_upsert(spark: SparkSession, source: DataFrame, target: str, keys: list
     _merge(spark, source, target, keys, update=True)
 
 
-def merge_insert_only(
-    spark: SparkSession, source: DataFrame, target: str, keys: list[str]
-) -> None:
+def merge_insert_only(spark: SparkSession, source: DataFrame, target: str, keys: list[str]) -> None:
     """Insert rows whose key is absent; never touch existing rows."""
     _merge(spark, source, target, keys, update=False)
 

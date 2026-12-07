@@ -25,8 +25,10 @@ def get_spark(app_name: str = "trm-colcap-lakehouse", warehouse_dir: str | None 
     if on_databricks():
         return SparkSession.builder.getOrCreate()
 
-    warehouse = warehouse_dir or os.environ.get("LAKEHOUSE_WAREHOUSE") or tempfile.mkdtemp(
-        prefix="lakehouse_wh_"
+    warehouse = (
+        warehouse_dir
+        or os.environ.get("LAKEHOUSE_WAREHOUSE")
+        or tempfile.mkdtemp(prefix="lakehouse_wh_")
     )
     builder = (
         SparkSession.builder.appName(app_name)
@@ -41,12 +43,11 @@ def get_spark(app_name: str = "trm-colcap-lakehouse", warehouse_dir: str | None 
     if table_format() == "delta":
         from delta import configure_spark_with_delta_pip
 
-        builder = (
-            builder.config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
-            .config(
-                "spark.sql.catalog.spark_catalog",
-                "org.apache.spark.sql.delta.catalog.DeltaCatalog",
-            )
+        builder = builder.config(
+            "spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension"
+        ).config(
+            "spark.sql.catalog.spark_catalog",
+            "org.apache.spark.sql.delta.catalog.DeltaCatalog",
         )
         spark = configure_spark_with_delta_pip(builder).getOrCreate()
     else:
