@@ -79,3 +79,29 @@ def test_missing_columns_raise():
 def test_unsupported_extension():
     with pytest.raises(c.ColcapParseError):
         c.parse_manual_file("x.pdf", b"")
+
+
+def test_banrep_suameca_xlsx_layout():
+    """Real SUAMECA export layout: units row, yyyy/mm/dd dates, footer (synthetic values)."""
+    import io
+
+    from openpyxl import Workbook
+
+    from lakehouse.sources.colcap import parse_manual_file
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Datos"
+    for row in [
+        ("Fecha", "Índice COLCAP"),
+        ("yyyy/mm/dd", "Índice"),
+        ("2024/01/02", 1100.5),
+        ("2024/01/03", 1110.25),
+        ("", None),
+        ("Descargado de sistema del Banco de la República", None),
+    ]:
+        ws.append(row)
+    buf = io.BytesIO()
+    wb.save(buf)
+    out = parse_manual_file("export.xlsx", buf.getvalue())
+    assert [(d.isoformat(), v) for d, v in out] == [("2024-01-02", 1100.5), ("2024-01-03", 1110.25)]

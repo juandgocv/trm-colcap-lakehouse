@@ -79,7 +79,7 @@ def parse_date(raw) -> date:
     s = str(raw).strip()
     if re.fullmatch(r"\d{10,13}", s):
         return parse_date(int(s))
-    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", s)
+    m = re.match(r"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", s)  # ISO and BanRep yyyy/mm/dd
     if m:
         return date(int(m[1]), int(m[2]), int(m[3]))
     m = re.match(r"^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})", s)
@@ -99,6 +99,8 @@ def _find_columns(header: list) -> tuple[int, int]:
     low = [str(h).strip().lower() if h is not None else "" for h in header]
     d = next((i for i, h in enumerate(low) if h in DATE_HEADERS), None)
     v = next((i for i, h in enumerate(low) if h in VALUE_HEADERS), None)
+    if v is None:  # BanRep SUAMECA exports label the value column "Índice COLCAP"
+        v = next((i for i, h in enumerate(low) if i != d and "colcap" in h), None)
     if d is None or v is None:
         raise ColcapParseError(f"could not find date/value columns in header {header!r}")
     return d, v
