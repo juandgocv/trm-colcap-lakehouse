@@ -21,7 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 local = ["pyspark==4.0.1", "delta-spark==4.0.0"]
 ingest = ["databricks-sdk>=0.40"]
-dev = ["pytest>=8", "ruff>=0.5", "build>=1.0", "matplotlib>=3.8"]
+dev = ["pytest>=8", "ruff>=0.5", "build>=1.0", "matplotlib>=3.8", "pandas>=2.0", "numpy>=1.26"]
 
 [project.scripts]
 lakehouse-task = "lakehouse.cli:main"
