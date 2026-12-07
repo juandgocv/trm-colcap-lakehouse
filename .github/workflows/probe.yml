@@ -25,8 +25,17 @@ jobs:
             cat /etc/ssl/certs/ca-certificates.crt inter.pem > bundle.pem
             r=$(curl -sS --cacert bundle.pem -o idx.html -w '%{http_code}' https://$H/estadisticas-economicas/ 2>&1 | cut -c1-200); echo "::notice title=with-intermediate::$r"
             for f in $(grep -oE "src=\"[^\"]+\.js\"" idx.html | sed "s/src=\"//;s/\"//"); do case $f in http*) u=$f;; /*) u=https://$H$f;; *) u=https://$H/estadisticas-economicas/$f;; esac; curl -sS --cacert bundle.pem "$u" >> all.js || true; done
-            for k in urlInformacionSerieXTipoDatoXFechaDesde urlInformacionSerieXTipoDato urlDataInformacionSerie; do
-              u=$(grep -oE "this\.$k[^;]{0,400}" all.js | grep -v '=this.urlServiceEstadisticas' | head -3 | tr '\n' '|' | cut -c1-1200); echo "::notice title=use-$k::x $u"
-            done
-            n=$(grep -oE '.{0,300}consultaInformacionSerieXTipoDatoXFechaDesde.{0,300}' all.js | grep -v 'urlInformacionSerieXTipoDatoXFechaDesde=' | head -2 | tr '\n' '|' | cut -c1-1500); echo "::notice title=ctx::x $n"
+            S=https://$H/estadisticas-economicas-back/rest/estadisticaEconomicaRestService
+            curl -sS -m 120 --cacert bundle.pem -w '\nHTTP=%{http_code} CT=%{content_type}' "$S/consultaInformacionSerie?idSerie=2500" -o r1.txt
+            echo "::notice title=r1::x size=$(wc -c < r1.txt) $(head -c 1200 r1.txt | tr '\n' ' ')"
+            python3 -c "import json;d=json.load(open('r1.txt'));print(type(d).__name__, (list(d[0].keys()) if isinstance(d,list) else list(d.keys()))[:30])" > k.txt 2>&1 || true
+            echo "::notice title=r1keys::x $(cat k.txt | cut -c1-1000)"
+            python3 - <<'PY' > t.txt 2>&1 || true
+import json,re
+d=json.load(open('r1.txt'))
+s=json.dumps(d)
+m=re.findall(r'\[\s*\d{12,13}\s*,\s*[\d.]+\s*\]', s)
+print('pairs', len(m), m[:2], m[-2:])
+PY
+            echo "::notice title=r1pairs::x $(cat t.txt | cut -c1-800)"
           fi
