@@ -36,7 +36,7 @@ from lakehouse.config import (
     TRM_URL,
     Settings,
 )
-from lakehouse.ops import configure_logging
+from lakehouse.logs import configure_logging
 from lakehouse.sources import colcap as colcap_src
 from lakehouse.sources import sdmx
 from lakehouse.sources import trm as trm_src
