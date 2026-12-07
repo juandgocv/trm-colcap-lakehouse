@@ -88,7 +88,7 @@ class VolumeStore:
             return []
         prefix = f"{self.root}/"
         return sorted(
-            e.path[len(prefix):] for e in entries if not getattr(e, "is_directory", False)
+            e.path[len(prefix) :] for e in entries if not getattr(e, "is_directory", False)
         )
 
 
