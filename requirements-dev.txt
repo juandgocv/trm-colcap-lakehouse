@@ -1,0 +1,8 @@
+-r requirements.txt
+# Local Spark with Delta Lake (needs a JDK 17 or newer on the PATH).
+pyspark==4.0.1
+delta-spark==4.0.0
+pytest>=8
+ruff>=0.5
+build>=1.0
+matplotlib>=3.8

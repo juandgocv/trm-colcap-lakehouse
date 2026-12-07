@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.databricks/
+.env
+.env.*
+# Local Spark artefacts
+spark-warehouse/
+metastore_db/
+derby.log
+# Never commit data. Source terms (CC BY-SA 4.0 for TRM, BanRep terms for COLCAP)
+# make redistribution of raw or derived data inappropriate in this repository.
+landing/
+*.jsonl
+*.parquet
+*.csv
+*.xlsx
+*.xls
+!tests/fixtures/README.md

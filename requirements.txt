@@ -1,0 +1,7 @@
+# Runtime dependencies for ingestion (GitHub Actions) and the Databricks wheel.
+holidays>=0.50
+pyyaml>=6.0
+requests>=2.31
+certifi>=2024.2.2
+openpyxl>=3.1
+databricks-sdk>=0.40

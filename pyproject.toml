@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trm-colcap-lakehouse"
+version = "0.1.0"
+description = "Medallion lakehouse for the Colombian TRM exchange rate and the COLCAP equity index (Databricks, Delta, Unity Catalog)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Juan Diego Carreño Vásquez", email = "juandgocv@users.noreply.github.com" }]
+dependencies = [
+    "holidays>=0.50",
+    "pyyaml>=6.0",
+    "requests>=2.31",
+    "certifi>=2024.2.2",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+local = ["pyspark==4.0.1", "delta-spark==4.0.0"]
+ingest = ["databricks-sdk>=0.40"]
+dev = ["pytest>=8", "ruff>=0.5", "build>=1.0", "matplotlib>=3.8"]
+
+[project.scripts]
+lakehouse-task = "lakehouse.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+filterwarnings = ["ignore::DeprecationWarning"]
