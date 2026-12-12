@@ -57,7 +57,7 @@ Volume through the Files API, then triggers the serverless job that does everyth
 | `jobs/setup.py` | Idempotent creation of schemas, volume and ops tables |
 | `notebooks/gold_dashboard.py` | Databricks notebook with charts, DQ results and run log |
 | `sql/dashboard_queries.sql`, `dashboards/README.md` | AI/BI dashboard queries and Power BI steps |
-| `.github/workflows/` | `pipeline.yml` (daily run), `ci.yml`, `probe.yml` (source probe) |
+| `.github/workflows/` | `pipeline.yml` (weekday run), `ci.yml`, `probe.yml` (source probe) |
 | `tests/` | pytest suite on synthetic fixtures |
 
 ## Data model
@@ -133,13 +133,15 @@ is a month-end value or a monthly average.
 
 ## Orchestration and logging
 
-- `.github/workflows/pipeline.yml` runs daily at 13:23 UTC (08:23 in Bogota) and on demand, with
-  inputs `full_refresh` and `target` (prod or dev). Steps: check secrets, install, validate and
-  deploy the bundle, run the idempotent setup job, land data in the volume, run the
-  `trm_colcap_medallion` job, upload logs as an artifact.
+- `.github/workflows/pipeline.yml` runs Monday to Friday at 13:23 UTC (08:23 in Bogota) and on
+  demand, with inputs `full_refresh` and `target` (prod or dev). TRM and COLCAP only change on
+  business days, and Monday's run picks up the TRM published for the weekend. Steps: check secrets,
+  install, validate and deploy the bundle, run the idempotent setup job (manual runs and full
+  refreshes only), land data in the volume, run the `trm_colcap_medallion` job, upload logs as an
+  artifact. GitHub can start scheduled runs late, which the incremental loads absorb.
 - The job chains `bronze`, `silver`, `dq_silver`, `gold`, `dq_gold` as serverless Python wheel
   tasks. An optional quartz schedule (07:00 America/Bogota) is defined but paused in every target, so
-  the GitHub workflow is the only daily trigger and the job does not run twice.
+  the GitHub workflow is the only scheduled trigger and the job does not run twice.
 - Every task writes a row to `ops.pipeline_runs` through a context manager, including failures with
   the error message. Logging is structured JSON on stdout.
 
@@ -214,8 +216,9 @@ verification, which is another reason the export is done in a browser.
 - **Free Edition compute quota.** Databricks Free Edition caps compute per account and gives no way to
   see what is left. When the cap is reached, Databricks refuses new job runs ("Triggering new runs ...
   is currently disabled temporarily") until it resets. The pipeline then fails with a clear message and
-  the next run catches up, since loads are incremental. To stay under the cap, the daily run skips the
-  setup job and the Databricks-side schedule stays paused, so the medallion job runs once a day.
+  the next run catches up, since loads are incremental. To stay under the cap, scheduled runs skip the
+  setup job, the Databricks-side schedule stays paused, and the medallion job runs once a day on
+  weekdays only.
 - **Daily COLCAP is a manual step.** There is no documented API. The SUAMECA backend is undocumented
   and returned empty data in probes. The daily series depends on one export from a single provider, so
   there is single-source risk and the data can go stale. If BanRep exposes daily COLCAP through its

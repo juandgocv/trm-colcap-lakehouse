@@ -2,8 +2,9 @@ name: pipeline
 
 on:
   schedule:
-    # 13:23 UTC = 08:23 America/Bogota, after the TRM for the day is published.
-    - cron: "23 13 * * *"
+    # 13:23 UTC = 08:23 America/Bogota, Monday to Friday, after the TRM for the day is published.
+    # TRM and COLCAP only change on business days; Monday's run picks up the weekend TRM.
+    - cron: "23 13 * * 1-5"
   workflow_dispatch:
     inputs:
       full_refresh:
@@ -70,7 +71,7 @@ jobs:
           databricks bundle validate -t "$TARGET" 2>&1 | tee logs/validate.log
           databricks bundle deploy -t "$TARGET" 2>&1 | tee logs/deploy.log
 
-      # Setup only matters on the first deploy or after a schema change, so the daily schedule skips it
+      # Setup only matters on the first deploy or after a schema change, so the scheduled runs skip it
       # to save Free Edition compute. Run the workflow by hand after changing the setup code.
       - name: Setup (idempotent)
         if: github.event_name == 'workflow_dispatch' || env.FULL_REFRESH == 'true'
