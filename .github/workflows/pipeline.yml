@@ -70,7 +70,10 @@ jobs:
           databricks bundle validate -t "$TARGET" 2>&1 | tee logs/validate.log
           databricks bundle deploy -t "$TARGET" 2>&1 | tee logs/deploy.log
 
+      # Setup only matters on the first deploy or after a schema change, so the daily schedule skips it
+      # to save Free Edition compute. Run the workflow by hand after changing the setup code.
       - name: Setup (idempotent)
+        if: github.event_name == 'workflow_dispatch' || env.FULL_REFRESH == 'true'
         run: databricks bundle run -t "$TARGET" trm_colcap_setup 2>&1 | tee logs/setup.log
 
       - name: Land TRM and COLCAP in the Unity Catalog volume
@@ -83,6 +86,13 @@ jobs:
         run: |
           databricks bundle run -t "$TARGET" trm_colcap_medallion \
             --params full_refresh="$FULL_REFRESH" 2>&1 | tee logs/medallion.log
+
+      - name: Explain a Databricks quota block
+        if: failure()
+        run: |
+          if grep -qs "is currently disabled temporarily" logs/*.log; then
+            echo "::error title=Databricks Free Edition quota::Databricks blocked new job runs for this account, most likely the Free Edition compute quota. No code change is needed: the block lifts on its own and the next run catches up the missed days, because loads are incremental."
+          fi
 
       - name: Upload logs
         if: always()

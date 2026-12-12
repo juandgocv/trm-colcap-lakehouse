@@ -38,6 +38,7 @@ targets:
   prod:
     variables:
       schema_prefix: trm_colcap
-      schedule_status: UNPAUSED
+      # GitHub Actions is the daily trigger; a second Databricks schedule would double the compute used.
+      schedule_status: PAUSED
     workspace:
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/prod
